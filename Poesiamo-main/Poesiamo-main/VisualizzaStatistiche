@@ -1,0 +1,151 @@
+CODICE CASO D'USO VISUAlIZZA STATISTICHE: Trovi ogni sezione di codice in grassetto, successivamente la spiegazione e poi il codice dei metodi da aggiungere/cambiare.
+
+Il funzionamento del caso d'uso è il seguente:
+(1) Parte da BoundaryAutore con il metodo visualizzaStatistihe() che richiama a sua volta controller.visualizzaStatistiche()
+(2) In controller si richiama il metodo di AutoreEntity---> readListaPoesiePubblicate()
+(3) questo metodo interroga il database ----> readListaPoesiePubblicate(idUtente)
+(4) ritorna una lista di poesieDAO ad AutoreEntity.readListaPoesiePubblicate()
+(5) il metodo di Entity converte la lista di poesie da PoesiaDAO a PoesiaEntity e poi ritorna dal controller.
+(6) il controller iter sulla lista e calcola le stats
+(7) calcolate le stats, le ritorna al boundary attraverso il metodo MostraStatistiche che dovrebbe creare un panel con le statistiche trovate
+
+Non riesco a capire se possiamo far partire il caso d'uso dalla creazione del Panel, quindi in questo caso dal metodo che hai già creato---> creaStatistichePanel()
+nel boundary, oppure se devo aggiungere un metodo iniziale visualizzaStatistiche(). Stessa cosa vale per il tuo caso d'uso( negli audio whatsapp ne parlo)
+
+BOUNDARY AUTORE:
+-Aggiungere metodo visualizzaStatistiche() per far partire il caso d'uso. ( sempre se non lo vogliamo far partire da creaStatistichePanel come ti ho detto anche a te su whatspp)
+- Aggiungere metodo mostraStatistiche() per creare panel (vedere meglio cose interfaccia)
+-Il metodo CreaPanelStatistiche attualmente calcola al suo interno le statistiche per le poesie quindi andrebbero cancellate alcune righe di codice ( vedi sempre sopra/whatsapp)
+
+// metodo1
+public void visualizzaStatistiche(){
+    controller.visualizzaStatistiche();
+}
+
+//metodo 2, da controllare anche le istruzzioni di grafica se usate bene ( le ho copiate dal metodo creaPanelStatistiche)
+
+public void mostraStatistiche(int cuoriTot, int commentiTot, String bestPoem, int cuoriBestPoem){
+    
+    //crea il pannello Principale
+    statistichePanel = new JPanel(new BorderLayout());
+    statistichePanel.setBackground(BACKGROUND_COLOR);
+    
+    JPanel content = creaPannelloConTitolo("Le Mie Statistiche");
+    
+    //crea il pannello con i Dati
+    JPanel statsPanel = new JPanel(new GridLayout(1, 3, 20, 20));
+    statsPanel.setBackground(Color.WHITE);
+    statsPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+
+    // mostra i valori ricevuti dal controller
+    aggiungiStatisticaDettagliata(statsPanel, "Cuori Totali", String.valueOf(cuoriTot));
+    aggiungiStatisticaDettagliata(statsPanel, "Commenti Totali", String.valueOf(commentiTot));
+    aggiungiStatisticaDettagliata(statsPanel, "Poesia Più Popolare", bestPoem + " (" + cuoriBestPoem + " cuori)");
+
+    // aggiungi il pannello al contenuto
+    content.add(statsPanel, BorderLayout.CENTER);
+    statistichePanel.add(content, BorderLayout.CENTER);
+    
+}                  
+
+
+Controller:
+- Ho cambiato il metodo visualizzaStatistiche(), cosa fa il metodo:
+	- chiama entity che a sua volta interroga db e il tutto fa ritornare una lista di Poesie Entity
+	- Itero sulla lista per trovare cuoritot, commentitot e bestPoem
+	-ritorno al boundary invocando mostraStatistiche() passandogli le stats
+- Ho aggiunto import boundary.AutoreBoundary e creato un attributo di tipo AutoreBoundary (autoBon) per utilizzare il metodo mostraStats
+
+
+public void visualizzaStatistiche() {
+        if (autoreCorrente == null) {
+            JOptionPane.showMessageDialog(null,
+                "Devi essere loggato come autore!",
+                "ERRORE", JOptionPane.ERROR_MESSAGE);
+            
+        }
+        
+        ArrayList<PoesiaEntity> poesiePubblicate = autoreCorrente.readPoesiePubblicate();
+        int cuoriTot = 0;
+        int commentiTot = 0;
+        int cuoriBestPoem = 0;
+        String bestPoem = "Nessuna";
+        
+        if(!poesiePubblicate.isEmpty()){
+             
+    
+             for (PoesiaEntity poesia : poesiePubblicate) {
+                cuoriTot += poesia.getCuore();
+                commentiTot += poesia.getCommenti().size();
+        
+             if (poesia.getCuore() > cuoriBestPoem) {
+                cuoriBestPoem = poesia.getCuore();
+                bestPoem = poesia.getTitolo();
+        }
+    }
+        }else JOptionPane.showMessageDialog(null, "Non hai ancora pubblicato nessuna poesia!", "ERRORE", JOptionPane.ERROR_MESSAGE);
+        
+           autBon.mostraStatistiche(cuoriTot, commentiTot, bestPoem, cuoriBestPoem);
+    }
+
+
+
+AutoreEntity:
+- Ho aggiunto readListaPoesiePubblicate() che legge le poesie pubblicate nel database( facendo la query lì)  e una volta aver ricevuto dal DAO una lista di PoesieDAO le converte in PoesieEntity.
+-Ho aggiunto attributo numCommenti sia a PoesieEntity che Poesie Dao con i vari metodi get e set.
+
+
+public ArrayList<PoesiaEntity> readPoesiePubblicate() {
+            AutoreDAO dao = new AutoreDAO();
+            ArrayList<PoesiaDAO> poesieDAO= dao.readListaPoesiePubblicate(this.IDUtenteE);
+            ArrayList<PoesiaEntity> poesieEntity = new ArrayList<>();
+            
+            //conversione da PoesieDAO a PoesieEntity
+            for (PoesiaDAO pdao : poesieDAO) {
+                  PoesiaEntity pe = new PoesiaEntity();
+                  pe.setIdPoesia(pdao.getIDPoesiaD());
+                  pe.setTitolo(pdao.getTitolo());
+                  pe.setTesto(pdao.getTesto());
+                  pe.setPubblica(pdao.getPubblica());
+                  pe.setDataPubblicazione(pdao.getDataPubblicazione());
+                  pe.setCuore(pdao.getCuore());
+                  pe.setNumCommenti(pdao.getCommenti().size());
+
+                  poesieEntity.add(pe);
+    }
+            return poesieEntity;
+}
+
+
+AutoreDAO: 
+-Ho modificato il metodo readListaPoesiePubblicate(), in questo caso il metodo riceve un paramentro (idUtente) e ritorna un ArrayList<PoesiaDAO> svolgendo regolarmente la query
+-Ho tolto il metodo readListaPoesiePubblicate() dai costruttori perché un metodo che svolge una query non deve trovarsi all'interno di un costruttore
+
+public ArrayList<PoesiaDAO> readListaPoesiePubblicate(long idUtente){
+        ArrayList<PoesiaDAO> poesiePubblicate=new ArrayList<PoesiaDAO>();
+        String query="SELECT * FROM Poesie WHERE IDUtente= "+idUtente;
+        try{
+            ResultSet rs=DBConnectionManager.selectQuery(query);
+            while(rs.next()){
+                PoesiaDAO PDAO =new PoesiaDAO();
+                
+                PDAO.setIDPoesiaD(rs.getLong("ID"));
+                PDAO.setTitolo(rs.getString("Titolo"));
+                PDAO.setTesto(rs.getString("Testo"));
+                PDAO.setPubblica(rs.getBoolean("Pubblica"));
+                
+                
+                String dataPubblicazioneString=new String();
+                dataPubblicazioneString=rs.getString("dataPubblicazione");
+                LocalDateTime dataPubblicazione=LocalDateTime.parse(dataPubblicazioneString);
+                
+                PDAO.setDataPubblicazione(dataPubblicazione);
+                
+                poesiePubblicate.add(PDAO);     
+                 
+            }
+        }catch(ClassNotFoundException|SQLException e){
+            e.printStackTrace();
+        }
+        return poesiePubblicate ;
+    }

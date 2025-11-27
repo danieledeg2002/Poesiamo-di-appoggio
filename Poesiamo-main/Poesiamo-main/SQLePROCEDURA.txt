@@ -1,0 +1,558 @@
+-- ============================================
+-- SCRIPT SQL TEST - DATABASE POESIE ONLINE
+-- Pattern BCED (Boundary-Control-Entity-DAO)
+-- ============================================
+
+-- Creazione Database
+DROP DATABASE IF EXISTS DBSoftware;
+CREATE DATABASE DBSoftware;
+USE DBSoftware;
+
+-- ============================================
+-- CREAZIONE TABELLE
+-- ============================================
+
+-- Tabella Utenti (superclasse)
+CREATE TABLE Utenti (
+    ID BIGINT PRIMARY KEY AUTO_INCREMENT,
+    Email VARCHAR(255) NOT NULL UNIQUE,
+    Password VARCHAR(255) NOT NULL,
+    Ruolo ENUM('autore', 'amministratore') DEFAULT 'autore',
+    DataRegistrazione DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_email (Email)
+);
+
+-- Tabella Autori (sottoclasse di Utenti)
+CREATE TABLE Autori (
+    IDUtente BIGINT PRIMARY KEY,
+    Nome VARCHAR(100) NOT NULL,
+    Cognome VARCHAR(100) NOT NULL,
+    Bio TEXT,
+    ImmagineProfilo VARCHAR(500),
+    FOREIGN KEY (IDUtente) REFERENCES Utenti(ID) ON DELETE CASCADE,
+    INDEX idx_nome_cognome (Nome, Cognome)
+);
+
+-- Tabella Raccolte
+CREATE TABLE Raccolte (
+    ID BIGINT PRIMARY KEY AUTO_INCREMENT,
+    Titolo VARCHAR(100) NOT NULL,
+    Descrizione TEXT,
+    IDUtente BIGINT NOT NULL,
+    DataCreazione DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (IDUtente) REFERENCES Autori(IDUtente) ON DELETE CASCADE,
+    INDEX idx_autore (IDUtente)
+);
+
+-- Tabella Poesie
+CREATE TABLE Poesie (
+    ID BIGINT PRIMARY KEY AUTO_INCREMENT,
+    Titolo VARCHAR(100) NOT NULL,
+    Testo TEXT NOT NULL,
+    Pubblica BOOLEAN DEFAULT TRUE,
+    DataPubblicazione DATETIME DEFAULT CURRENT_TIMESTAMP,
+    IDUtente BIGINT NOT NULL,
+    IDRaccolta BIGINT,
+    NumCuori INT DEFAULT 0,
+    FOREIGN KEY (IDUtente) REFERENCES Autori(IDUtente) ON DELETE CASCADE,
+    FOREIGN KEY (IDRaccolta) REFERENCES Raccolte(ID) ON DELETE SET NULL,
+    INDEX idx_autore (IDUtente),
+    INDEX idx_raccolta (IDRaccolta),
+    INDEX idx_data (DataPubblicazione),
+    INDEX idx_pubblica (Pubblica)
+);
+
+-- Tabella Tag
+CREATE TABLE Tag (
+    IDTag BIGINT PRIMARY KEY AUTO_INCREMENT,
+    NomeTag VARCHAR(50) NOT NULL UNIQUE,
+    INDEX idx_nome (NomeTag)
+);
+
+-- Tabella associativa Poesia-Tag
+CREATE TABLE PoesiaTag (
+    IDPoesia BIGINT,
+    IDTag BIGINT,
+    PRIMARY KEY (IDPoesia, IDTag),
+    FOREIGN KEY (IDPoesia) REFERENCES Poesie(ID) ON DELETE CASCADE,
+    FOREIGN KEY (IDTag) REFERENCES Tag(IDTag) ON DELETE CASCADE
+);
+
+-- Tabella Commenti
+CREATE TABLE Commenti (
+    ID BIGINT PRIMARY KEY AUTO_INCREMENT,
+    Testo TEXT NOT NULL,
+    DataPubblicazione DATETIME DEFAULT CURRENT_TIMESTAMP,
+    AutoreCommento BIGINT NOT NULL,
+    IDPoesia BIGINT NOT NULL,
+    FOREIGN KEY (AutoreCommento) REFERENCES Autori(IDUtente) ON DELETE CASCADE,
+    FOREIGN KEY (IDPoesia) REFERENCES Poesie(ID) ON DELETE CASCADE,
+    INDEX idx_poesia (IDPoesia),
+    INDEX idx_autore (AutoreCommento),
+    INDEX idx_data (DataPubblicazione)
+);
+
+-- Tabella Cuori
+CREATE TABLE Cuori (
+    ID BIGINT PRIMARY KEY AUTO_INCREMENT,
+    IDUtente BIGINT NOT NULL,
+    IDPoesia BIGINT NOT NULL,
+    DataCuore DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_cuore (IDUtente, IDPoesia),
+    FOREIGN KEY (IDUtente) REFERENCES Autori(IDUtente) ON DELETE CASCADE,
+    FOREIGN KEY (IDPoesia) REFERENCES Poesie(ID) ON DELETE CASCADE,
+    INDEX idx_poesia (IDPoesia),
+    INDEX idx_utente (IDUtente)
+);
+
+-- ============================================
+-- INSERIMENTO DATI DI TEST
+-- ============================================
+
+-- Inserimento Amministratore
+INSERT INTO Utenti (Email, Password, Ruolo) 
+VALUES ('admin@poesieonline.it', 'Admin123!', 'amministratore');
+
+-- Inserimento Autori
+INSERT INTO Utenti (Email, Password, Ruolo) VALUES
+('mario.rossi@email.com', 'Password123!', 'autore'),
+('laura.bianchi@email.com', 'Password123!', 'autore'),
+('giuseppe.verdi@email.com', 'Password123!', 'autore'),
+('anna.neri@email.com', 'Password123!', 'autore'),
+('francesco.esposito@email.com', 'Password123!', 'autore');
+
+-- Dati Autori
+INSERT INTO Autori (IDUtente, Nome, Cognome, Bio, ImmagineProfilo) VALUES
+(2, 'Mario', 'Rossi', 'Poeta contemporaneo appassionato di natura e filosofia.', 'mario_rossi.jpg'),
+(3, 'Laura', 'Bianchi', 'Scrittrice sensibile che trova ispirazione nelle piccole cose quotidiane.', 'laura_bianchi.jpg'),
+(4, 'Giuseppe', 'Verdi', 'Amante della musica e della poesia, cerca armonia nelle parole.', 'giuseppe_verdi.jpg'),
+(5, 'Anna', 'Neri', 'Giovane poetessa che esplora temi di amore e introspezione.', 'anna_neri.jpg'),
+(6, 'Francesco', 'Esposito', 'Poeta urbano che racconta la vita di città attraverso versi brevi.', 'francesco_esposito.jpg');
+
+-- Creazione Raccolte
+INSERT INTO Raccolte (Titolo, Descrizione, IDUtente) VALUES
+('Riflessioni Mattutine', 'Pensieri al risveglio, quando il mondo è ancora silenzioso.', 2),
+('Momenti Rubati', 'Istanti di bellezza catturati nella quotidianità.', 2),
+('Emozioni in Versi', 'Un viaggio attraverso i sentimenti più profondi.', 3),
+('Note Urbane', 'La città raccontata attraverso brevi poesie.', 3),
+('Armonie Naturali', 'La natura come fonte di ispirazione musicale.', 4),
+('Sussurri del Cuore', 'Poesie d''amore e introspezione personale.', 5),
+('Voci della Strada', 'La vita urbana in tutti i suoi aspetti.', 6);
+
+-- Inserimento Poesie
+INSERT INTO Poesie (Titolo, Testo, Pubblica, DataPubblicazione, IDUtente, IDRaccolta, NumCuori) VALUES
+-- Poesie di Mario Rossi
+('Alba Nuova', 'Il sole sorge lentamente\nilluminando sogni dormienti.\nUn nuovo giorno comincia\ncon promesse nell''aria sospese.', TRUE, '2024-03-01 07:00:00', 2, 1, 15),
+('Il Silenzio del Bosco', 'Tra gli alberi antichi\nil vento sussurra segreti.\nFoglie danzano leggere\nin un balletto silenzioso.', TRUE, '2024-03-05 10:30:00', 2, 1, 12),
+('Pensieri Serali', 'Il tramonto dipinge il cielo\ndi sfumature arancioni.\nIl giorno saluta la notte\ncon un ultimo raggio dorato.', TRUE, '2024-03-08 19:45:00', 2, 2, 18),
+
+-- Poesie di Laura Bianchi
+('Caffè del Mattino', 'L''aroma avvolge la cucina\nsvegliando i sensi assopiti.\nUn sorso caldo di vita\nprima di affrontare il mondo.', TRUE, '2024-03-02 08:00:00', 3, 3, 20),
+('Pioggia sulla Finestra', 'Gocce che scorrono sul vetro\ntracciando strade invisibili.\nIl mondo fuori sfocato\ncome un dipinto ad acquerello.', TRUE, '2024-03-06 14:20:00', 3, 3, 16),
+('Sorriso Inaspettato', 'Un volto sconosciuto per strada\nmi regala un sorriso.\nPiccoli gesti gentili\nche illuminano la giornata.', TRUE, '2024-03-10 11:00:00', 3, 4, 14),
+
+-- Poesie di Giuseppe Verdi
+('Melodia del Vento', 'Il vento suona tra i rami\ncome dita su corde invisibili.\nLa natura compone\nsinfonie senza spartito.', TRUE, '2024-03-03 16:00:00', 4, 5, 10),
+('Canto dell''Usignolo', 'Nella notte stellata\nun usignolo canta solo.\nNote pure che salgono\nverso il cielo infinito.', TRUE, '2024-03-07 22:30:00', 4, 5, 13),
+
+-- Poesie di Anna Neri
+('Battito Accelerato', 'Il cuore batte forte\nquando ti vedo arrivare.\nEmozioni trattenute\nche esplodono in silenzio.', TRUE, '2024-03-04 15:00:00', 5, 6, 25),
+('Ricordo Lontano', 'Nel cassetto della memoria\ntrovo frammenti di noi.\nImmagini sbiadite\ndi un tempo che fu.', TRUE, '2024-03-09 20:00:00', 5, 6, 19),
+
+-- Poesie di Francesco Esposito
+('Metropolitana', 'Volti stanchi nella penombra\nognuno perso nei propri pensieri.\nVite che si sfiorano\nsenza mai incontrarsi davvero.', TRUE, '2024-03-11 08:30:00', 6, 7, 11),
+('Luci della Città', 'Neon che lampeggiano\ncome stelle artificiali.\nLa notte urbana pulsante\ndi vita e contraddizioni.', TRUE, '2024-03-12 23:00:00', 6, 7, 9),
+
+-- Poesie Private (test visibilità)
+('Pensieri Segreti', 'Parole che non dirò mai\nrinchiuse in questo verso.\nSegreti del cuore\nche solo io conosco.', FALSE, '2024-03-13 12:00:00', 3, 3, 0),
+('Note Personali', 'Un appunto a me stesso\nscritto in forma di poesia.\nRicordi da custodire\nnell''intimità del cuore.', FALSE, '2024-03-14 18:00:00', 5, 6, 0);
+
+-- Inserimento Tag
+INSERT INTO Tag (NomeTag) VALUES
+('natura'), ('amore'), ('città'), ('riflessione'),
+('mattino'), ('sera'), ('musica'), ('silenzio'),
+('emozioni'), ('ricordi'), ('vita'), ('speranza');
+
+-- Associazione Poesia-Tag
+INSERT INTO PoesiaTag (IDPoesia, IDTag) VALUES
+-- Alba Nuova
+(1, 5), (1, 12), (1, 4),
+-- Il Silenzio del Bosco
+(2, 1), (2, 8), (2, 4),
+-- Pensieri Serali
+(3, 6), (3, 4), (3, 1),
+-- Caffè del Mattino
+(4, 5), (4, 11), (4, 9),
+-- Pioggia sulla Finestra
+(5, 1), (5, 4), (5, 9),
+-- Sorriso Inaspettato
+(6, 11), (6, 9), (6, 12),
+-- Melodia del Vento
+(7, 1), (7, 7), (7, 8),
+-- Canto dell'Usignolo
+(8, 1), (8, 7), (8, 6),
+-- Battito Accelerato
+(9, 2), (9, 9), (9, 11),
+-- Ricordo Lontano
+(10, 2), (10, 10), (10, 4),
+-- Metropolitana
+(11, 3), (11, 11), (11, 4),
+-- Luci della Città
+(12, 3), (12, 6), (12, 11);
+
+-- Inserimento Commenti
+INSERT INTO Commenti (Testo, DataPubblicazione, AutoreCommento, IDPoesia) VALUES
+('Bellissima poesia! Mi ha emozionato molto.', '2024-03-01 08:00:00', 3, 1),
+('Le tue parole dipingono immagini vivide.', '2024-03-01 09:30:00', 4, 1),
+('Condivido questa sensazione ogni mattina.', '2024-03-01 10:00:00', 5, 1),
+
+('Adoro come descrivi la natura!', '2024-03-05 12:00:00', 3, 2),
+('Il silenzio del bosco è magico.', '2024-03-05 14:00:00', 6, 2),
+
+('Che atmosfera meravigliosa!', '2024-03-02 09:00:00', 2, 4),
+('Il caffè del mattino è un rito sacro.', '2024-03-02 10:00:00', 4, 4),
+
+('Poetico e malinconico insieme.', '2024-03-06 15:00:00', 2, 5),
+('La pioggia ispira sempre belle riflessioni.', '2024-03-06 16:00:00', 5, 5),
+
+('Questo verso mi ha toccato il cuore.', '2024-03-04 16:00:00', 2, 9),
+('L''amore raccontato con semplicità.', '2024-03-04 17:00:00', 3, 9),
+('Bellissimo!', '2024-03-04 18:00:00', 4, 9),
+
+('La città vista con occhi poetici.', '2024-03-11 10:00:00', 2, 11),
+('Descrizione perfetta della metropolitana!', '2024-03-11 11:00:00', 3, 11);
+
+-- Inserimento Cuori
+INSERT INTO Cuori (IDUtente, IDPoesia) VALUES
+-- Alba Nuova (15 cuori)
+(3, 1), (4, 1), (5, 1), (6, 1),
+-- Il Silenzio del Bosco (12 cuori)
+(3, 2), (4, 2), (5, 2),
+-- Pensieri Serali (18 cuori)
+(3, 3), (4, 3), (5, 3), (6, 3),
+-- Caffè del Mattino (20 cuori)
+(2, 4), (4, 4), (5, 4), (6, 4),
+-- Pioggia sulla Finestra (16 cuori)
+(2, 5), (4, 5), (5, 5), (6, 5),
+-- Sorriso Inaspettato (14 cuori)
+(2, 6), (4, 6), (5, 6),
+-- Melodia del Vento (10 cuori)
+(2, 7), (3, 7), (5, 7),
+-- Canto dell'Usignolo (13 cuori)
+(2, 8), (3, 8), (5, 8), (6, 8),
+-- Battito Accelerato (25 cuori - la più popolare)
+(2, 9), (3, 9), (4, 9), (6, 9),
+-- Ricordo Lontano (19 cuori)
+(2, 10), (3, 10), (4, 10), (6, 10),
+-- Metropolitana (11 cuori)
+(2, 11), (3, 11), (4, 11),
+-- Luci della Città (9 cuori)
+(2, 12), (3, 12), (4, 12);
+
+-- ============================================
+-- QUERY DI VERIFICA E TEST
+-- ============================================
+
+-- Test 1: Verifica struttura database
+SELECT 'Test 1: Conteggio tabelle' AS Test;
+SELECT COUNT(*) AS NumeroTabelle 
+FROM information_schema.tables 
+WHERE table_schema = 'DBSoftware';
+
+-- Test 2: Verifica utenti registrati
+SELECT 'Test 2: Utenti registrati' AS Test;
+SELECT 
+    u.ID,
+    u.Email,
+    u.Ruolo,
+    COALESCE(CONCAT(a.Nome, ' ', a.Cognome), 'N/A') AS NomeCompleto,
+    u.DataRegistrazione
+FROM Utenti u
+LEFT JOIN Autori a ON u.ID = a.IDUtente
+ORDER BY u.ID;
+
+-- Test 3: Statistiche autori
+SELECT 'Test 3: Statistiche per autore' AS Test;
+SELECT 
+    a.Nome,
+    a.Cognome,
+    COUNT(DISTINCT p.ID) AS NumPoesie,
+    COUNT(DISTINCT r.ID) AS NumRaccolte,
+    SUM(p.NumCuori) AS CuoriTotali,
+    COUNT(DISTINCT c.ID) AS CommentiRicevuti
+FROM Autori a
+LEFT JOIN Poesie p ON a.IDUtente = p.IDUtente
+LEFT JOIN Raccolte r ON a.IDUtente = r.IDUtente
+LEFT JOIN Commenti c ON p.ID = c.IDPoesia
+GROUP BY a.IDUtente, a.Nome, a.Cognome
+ORDER BY NumPoesie DESC;
+
+-- Test 4: Poesie più popolari
+SELECT 'Test 4: Top 5 poesie più popolari' AS Test;
+SELECT 
+    p.Titolo,
+    CONCAT(a.Nome, ' ', a.Cognome) AS Autore,
+    p.NumCuori AS Cuori,
+    COUNT(DISTINCT c.ID) AS Commenti,
+    (p.NumCuori + COUNT(DISTINCT c.ID)) AS InterazioniTotali
+FROM Poesie p
+JOIN Autori a ON p.IDUtente = a.IDUtente
+LEFT JOIN Commenti c ON p.ID = c.IDPoesia
+WHERE p.Pubblica = TRUE
+GROUP BY p.ID, p.Titolo, a.Nome, a.Cognome, p.NumCuori
+ORDER BY InterazioniTotali DESC
+LIMIT 5;
+
+-- Test 5: Tag più utilizzati
+SELECT 'Test 5: Top 5 tag più utilizzati' AS Test;
+SELECT 
+    t.NomeTag,
+    COUNT(pt.IDPoesia) AS NumeroUtilizzi
+FROM Tag t
+JOIN PoesiaTag pt ON t.IDTag = pt.IDTag
+GROUP BY t.IDTag, t.NomeTag
+ORDER BY NumeroUtilizzi DESC
+LIMIT 5;
+
+-- Test 6: Feed personalizzato (esempio per Mario Rossi)
+SELECT 'Test 6: Feed ultimi 5 post pubblici (escluso Mario Rossi)' AS Test;
+SELECT 
+    p.Titolo,
+    CONCAT(a.Nome, ' ', a.Cognome) AS Autore,
+    LEFT(p.Testo, 100) AS Anteprima,
+    p.NumCuori,
+    p.DataPubblicazione
+FROM Poesie p
+JOIN Autori a ON p.IDUtente = a.IDUtente
+WHERE p.Pubblica = TRUE 
+  AND p.IDUtente != 2  -- Escludi Mario Rossi
+ORDER BY p.DataPubblicazione DESC
+LIMIT 5;
+
+-- Test 7: Raccolte con statistiche
+SELECT 'Test 7: Raccolte con numero poesie' AS Test;
+SELECT 
+    r.Titolo AS Raccolta,
+    CONCAT(a.Nome, ' ', a.Cognome) AS Autore,
+    r.Descrizione,
+    COUNT(p.ID) AS NumPoesie,
+    SUM(p.NumCuori) AS CuoriTotali
+FROM Raccolte r
+JOIN Autori a ON r.IDUtente = a.IDUtente
+LEFT JOIN Poesie p ON r.ID = p.IDRaccolta
+GROUP BY r.ID, r.Titolo, a.Nome, a.Cognome, r.Descrizione
+ORDER BY NumPoesie DESC;
+
+-- Test 8: Verifica visibilità poesie pubbliche vs private
+SELECT 'Test 8: Distribuzione visibilità poesie' AS Test;
+SELECT 
+    CASE WHEN Pubblica = TRUE THEN 'Pubbliche' ELSE 'Private' END AS Tipo,
+    COUNT(*) AS Numero,
+    ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM Poesie), 2) AS Percentuale
+FROM Poesie
+GROUP BY Pubblica;
+
+-- Test 9: Attività recente (ultimi 7 giorni)
+SELECT 'Test 9: Attività recenti' AS Test;
+SELECT 
+    'Poesia' AS Tipo,
+    p.Titolo AS Elemento,
+    CONCAT(a.Nome, ' ', a.Cognome) AS Autore,
+    p.DataPubblicazione AS Data
+FROM Poesie p
+JOIN Autori a ON p.IDUtente = a.IDUtente
+WHERE p.DataPubblicazione >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+UNION ALL
+SELECT 
+    'Commento' AS Tipo,
+    LEFT(c.Testo, 50) AS Elemento,
+    CONCAT(a.Nome, ' ', a.Cognome) AS Autore,
+    c.DataPubblicazione AS Data
+FROM Commenti c
+JOIN Autori a ON c.AutoreCommento = a.IDUtente
+WHERE c.DataPubblicazione >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+ORDER BY Data DESC
+LIMIT 10;
+
+-- Test 10: Report completo piattaforma
+SELECT 'Test 10: Report statistiche piattaforma' AS Test;
+SELECT 
+    'Utenti Totali' AS Metrica,
+    COUNT(*) AS Valore
+FROM Utenti
+UNION ALL
+SELECT 
+    'Autori Registrati',
+    COUNT(*)
+FROM Autori
+UNION ALL
+SELECT 
+    'Poesie Pubblicate',
+    COUNT(*)
+FROM Poesie
+UNION ALL
+SELECT 
+    'Poesie Pubbliche',
+    COUNT(*)
+FROM Poesie WHERE Pubblica = TRUE
+UNION ALL
+SELECT 
+    'Raccolte Create',
+    COUNT(*)
+FROM Raccolte
+UNION ALL
+SELECT 
+    'Commenti Totali',
+    COUNT(*)
+FROM Commenti
+UNION ALL
+SELECT 
+    'Cuori Totali',
+    COUNT(*)
+FROM Cuori
+UNION ALL
+SELECT 
+    'Tag Disponibili',
+    COUNT(*)
+FROM Tag;
+
+-- ============================================
+-- QUERY PER TESTARE I METODI DAO
+-- ============================================
+
+-- Test readUtente (simula UtenteDAO.readUtente)
+SELECT 'Test DAO: readUtente per ID=2' AS Test;
+SELECT Email, Password FROM Utenti WHERE ID = 2;
+
+-- Test readAutore (simula AutoreDAO.readAutore)
+SELECT 'Test DAO: readAutore per ID=2' AS Test;
+SELECT Nome, Cognome, Bio, ImmagineProfilo 
+FROM Autori WHERE IDUtente = 2;
+
+-- Test readListaPoesiePubblicate (simula AutoreDAO)
+SELECT 'Test DAO: Lista poesie di Mario Rossi' AS Test;
+SELECT ID, Titolo, Testo, Pubblica, DataPubblicazione
+FROM Poesie WHERE IDUtente = 2
+ORDER BY DataPubblicazione DESC;
+
+-- Test readListaRaccolte (simula AutoreDAO)
+SELECT 'Test DAO: Lista raccolte di Mario Rossi' AS Test;
+SELECT ID, Titolo, Descrizione
+FROM Raccolte WHERE IDUtente = 2;
+
+-- Test getFeedAutoriDiversi (simula PoesiaDAO)
+SELECT 'Test DAO: Feed escludendo Mario Rossi (ID=2)' AS Test;
+SELECT * FROM Poesie 
+WHERE Pubblica = TRUE AND IDUtente != 2
+ORDER BY DataPubblicazione DESC 
+LIMIT 5;
+
+-- Test getUltimiCommenti (simula PoesiaDAO)
+SELECT 'Test DAO: Ultimi 3 commenti della poesia ID=9' AS Test;
+SELECT ID, Testo, DataPubblicazione, AutoreCommento
+FROM Commenti 
+WHERE IDPoesia = 9
+ORDER BY DataPubblicazione DESC 
+LIMIT 3;
+
+-- Test per report amministratore - Poesie in intervallo
+SELECT 'Test Report: Poesie pubblicate in Marzo 2024' AS Test;
+SELECT COUNT(*) AS TotalePoesie
+FROM Poesie 
+WHERE DataPubblicazione BETWEEN '2024-03-01' AND '2024-03-31';
+
+-- Test per report - Autori più attivi
+SELECT 'Test Report: Top 3 autori più attivi' AS Test;
+SELECT 
+    a.Nome,
+    a.Cognome,
+    COUNT(p.ID) AS NumPoesie
+FROM Autori a
+JOIN Poesie p ON a.IDUtente = p.IDUtente
+GROUP BY a.IDUtente, a.Nome, a.Cognome
+ORDER BY NumPoesie DESC
+LIMIT 3;
+
+-- ============================================
+-- FINE SCRIPT
+-- ============================================
+
+SELECT '============================================' AS '';
+SELECT 'DATABASE CREATO E POPOLATO CON SUCCESSO!' AS '';
+SELECT 'Totale autori:', COUNT(*) FROM Autori;
+SELECT 'Totale poesie:', COUNT(*) FROM Poesie;
+SELECT 'Totale raccolte:', COUNT(*) FROM Raccolte;
+SELECT 'Totale commenti:', COUNT(*) FROM Commenti;
+SELECT '============================================' AS '';
+
+
+
+
+(Fino a qui copia tutto su workbench)
+
+
+PROCEDURA
+
+Per windows
+Installa mysql community server da video YouTube
+
+username: software25 (nome utente di chi gestisce il server)
+Password: Poesiamo25 (del server)
+Porta: 3306
+
+nomedb(sta nel codice): DBSoftware
+
+Apri e incolla codice sql
+
+Vai su https://dev.mysql.com/downloads/connector/j/
+
+Scegli platform independent
+
+ Scarica .zip
+
+Vai su download e unzippa
+
+Controlla se dentro ci sta una cartella con scritto mysql-connector-j-9.0.0/ (0.0 o altre versioni tipo 4.0 e la stessa cosa)
+
+Controlla se Dentro la cartella ci sta mysql-connector-j-9.0.0.jar
+
+Vai su IDE (netbeans o altro)
+
+Tasto destro sul progetto
+
+Properties
+
+Libraries
+
+Compile tab
+
+Add JAR/Folder
+
+Vai in download e seleziona il .jar
+
+Poi ok e apply
+
+Poi su workbench create user, fare GRANT e mettere DBA come ruolo
+
+Runna codice sql su workbench(il fulmine)
+
+Runna codice java sull’IDE
+
+
+PER MAC
+
+
+Da terminale mysql -u root -p
+
+Password: Poesiamo25
+
+Apri workbench e incolla codice e runna
+
+Apri netbeans e runna
+
+
+
+
+
+
+
